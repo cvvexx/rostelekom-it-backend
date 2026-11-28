@@ -102,6 +102,19 @@ class SubscriptionChargingJobIT {
     }
 
     @Test
+    @DisplayName("Charged по минутному тарифу: следующее списание через минуту")
+    void charged_minuteTariff_extendsByMinute() {
+        jdbc.update("update tariffs set billing_period = 'MINUTE' where id = ?", tariffId);
+        Instant due = Instant.now().minus(Duration.ofSeconds(30)).truncatedTo(ChronoUnit.MILLIS);
+        UUID id = insert("ACTIVE", due, false);
+        when(billing.createCharge(any())).thenReturn(new ChargeOutcome.Charged(UUID.randomUUID()));
+
+        runJob();
+
+        assertThat(instant(row(id), "next_charge_at")).isEqualTo(due.plus(Duration.ofMinutes(1)));
+    }
+
+    @Test
     @DisplayName("Charged по SUSPENDED: новый период считается от момента оплаты, подписка снова ACTIVE")
     void charged_suspendedSubscription_extendsFromNow() {
         UUID id = insert("SUSPENDED", Instant.now().minus(Duration.ofDays(3)), false);

@@ -15,7 +15,6 @@ import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
@@ -51,9 +50,10 @@ public class SubscriptionChargingJob {
             Instant now = Instant.now();
             //Берем подписки которые скоро нужно оплатить
             batch = subscriptionRepository.claimDueForCharge(now, now.plus(Duration.ofMillis(leaseTtl)), BATCH_SIZE);
+            log.info("Срабатывание джобы, списано {} подписок", batch.size());
             for (DueSubscription s : batch) {
                 try {
-                    //По одной пытаемся обработать
+                    //TODO(оптимизировать, сделать мб батчами, либо через Executors VT)
                     process(s, now);
                 } catch (Exception e) {
                     log.error("Не удалось списать по подписке {}", s.getId(), e);
@@ -93,8 +93,7 @@ public class SubscriptionChargingJob {
             case ChargeOutcome.Charged charged -> {
                 //Приостановленную подписку оплатили только сейчас: новый период считаем от оплаты, а не от пропущенной даты
                 Instant periodStart = subscription.getStatus() == SubscriptionStatus.SUSPENDED ? now : claimedNextChargeAt;
-                //TODO(исправить если появятся подписки у которых оплата не раз в месяц)
-                Instant nextChargeAt = periodStart.atOffset(ZoneOffset.UTC).plusMonths(1).toInstant();
+                Instant nextChargeAt = subscription.getBillingPeriod().next(periodStart);
                 if (
                         !subscriptionChargeService.markCharged(id, claimedNextChargeAt, periodStart, nextChargeAt,
                                 charged.transactionId())

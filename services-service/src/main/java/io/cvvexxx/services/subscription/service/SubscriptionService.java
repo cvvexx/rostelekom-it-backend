@@ -22,7 +22,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
@@ -42,7 +41,6 @@ public class SubscriptionService {
     public SubscriptionDto subscribe(UUID userId, UUID tariffId) {
         UUID subscriptionId = UUID.randomUUID();
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
-        Instant nextChargeAt = now.atOffset(ZoneOffset.UTC).plusMonths(1).toInstant();
         Instant lockedUntil = now.plus(Duration.ofMillis(leaseTtl));
 
         //резервация активной подписки в БД
@@ -60,7 +58,7 @@ public class SubscriptionService {
                     found.getPrice(),
                     found.getCurrency(),
                     now,
-                    nextChargeAt,
+                    found.getBillingPeriod().next(now),
                     lockedUntil
             );
             if (inserted == 0) {

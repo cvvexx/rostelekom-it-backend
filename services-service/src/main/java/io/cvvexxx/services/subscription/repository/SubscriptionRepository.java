@@ -2,6 +2,7 @@ package io.cvvexxx.services.subscription.repository;
 
 import io.cvvexxx.services.subscription.entity.Subscription;
 import io.cvvexxx.services.subscription.entity.SubscriptionStatus;
+import io.cvvexxx.services.tariff.entity.BillingPeriod;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -83,7 +84,7 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, UUID
               )
             returning s.id as id, s.user_id as userId, s.price as price, s.status as status,
                       s.next_charge_at as nextChargeAt, s.cancel_at_period_end as cancelAtPeriodEnd,
-                      t.name as tariffName
+                      t.name as tariffName, t.billing_period as billingPeriod
             """, nativeQuery = true)
     List<DueSubscription> claimDueForCharge(@Param("now") Instant now, @Param("lockedUntil") Instant lockedUntil,
                                             @Param("batchSize") int batchSize);
@@ -102,5 +103,7 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, UUID
         boolean getCancelAtPeriodEnd();
 
         String getTariffName();
+
+        BillingPeriod getBillingPeriod();
     }
 }
