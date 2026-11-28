@@ -6,6 +6,7 @@ import io.cvvexxx.services.tariff.dto.TariffDto;
 import io.cvvexxx.services.tariff.dto.UpdateTariffDto;
 import io.cvvexxx.services.tariff.entity.TariffCategory;
 import io.cvvexxx.services.tariff.service.TariffService;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
@@ -32,6 +33,7 @@ public class TariffController {
     private final TariffService tariffService;
 
     @GetMapping
+    @SecurityRequirements //Публичный каталог, в Swagger без замка
     public ResponseEntity<PagedModel<TariffDto>> getActiveTariffs(
             @RequestParam(name = "category", required = false) TariffCategory category,
             @ParameterObject @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
