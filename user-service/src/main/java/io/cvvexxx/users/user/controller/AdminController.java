@@ -42,7 +42,7 @@ public class AdminController {
         return ResponseEntity.ok(adminService.findUser(phone));
     }
 
-    @PutMapping("/admins/{userId}")
+    @PutMapping("/{userId}")
     @PreAuthorize("hasRole('ROOT')")
     public ResponseEntity<Void> grantAdmin(
             @AuthenticationPrincipal Jwt jwt,
@@ -52,7 +52,7 @@ public class AdminController {
         return ResponseEntity.noContent().build();
     }
 
-    @DeleteMapping("/admins/{userId}")
+    @DeleteMapping("/{userId}")
     @PreAuthorize("hasRole('ROOT')")
     public ResponseEntity<Void> revokeAdmin(
             @AuthenticationPrincipal Jwt jwt,

@@ -198,11 +198,12 @@ class PhoneAuthFlowIT {
         var userId = userRepository.findByPhone(PHONE).orElseThrow().getId();
         var rootId = userRepository.findByPhone("+79056349968").orElseThrow().getId();
         String admins = "/api/admin/admins";
+        String admin = "/api/admin";
 
         mockMvc.perform(get("/api/admin/users/by-phone").param("phone", "89991234567")
                         .header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(userId.toString()));
-        mockMvc.perform(put(admins + "/{id}", userId).header(HttpHeaders.AUTHORIZATION, bearer))
+        mockMvc.perform(put(admin + "/{id}", userId).header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isNoContent());
         mockMvc.perform(get(admins).header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.page.totalElements").value(2));
@@ -213,9 +214,9 @@ class PhoneAuthFlowIT {
         String adminBearer = "Bearer " + objectMapper.readTree(response).get("accessToken").asText();
         mockMvc.perform(get(admins).header(HttpHeaders.AUTHORIZATION, adminBearer))
                 .andExpect(status().isOk());
-        mockMvc.perform(delete(admins + "/{id}", rootId).header(HttpHeaders.AUTHORIZATION, bearer))
+        mockMvc.perform(delete(admin + "/{id}", rootId).header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(delete(admins + "/{id}", userId).header(HttpHeaders.AUTHORIZATION, bearer))
+        mockMvc.perform(delete(admin + "/{id}", userId).header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isNoContent());
         mockMvc.perform(get(admins).header(HttpHeaders.AUTHORIZATION, adminBearer))
                 .andExpect(status().isForbidden());
