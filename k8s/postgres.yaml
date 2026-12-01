@@ -1,0 +1,158 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: users-db
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: users-db
+spec:
+  selector:
+    app: users-db
+  ports:
+    - port: 5432
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: users-db
+spec:
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: users-db
+  template:
+    metadata:
+      labels:
+        app: users-db
+    spec:
+      containers:
+        - name: users-db
+          image: postgres:16
+          envFrom:
+            - secretRef:
+                name: users-db-env
+          readinessProbe:
+            tcpSocket:
+              port: 5432
+            periodSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: users-db
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: billings-db
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: billings-db
+spec:
+  selector:
+    app: billings-db
+  ports:
+    - port: 5432
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: billings-db
+spec:
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: billings-db
+  template:
+    metadata:
+      labels:
+        app: billings-db
+    spec:
+      containers:
+        - name: billings-db
+          image: postgres:16
+          envFrom:
+            - secretRef:
+                name: billings-db-env
+          readinessProbe:
+            tcpSocket:
+              port: 5432
+            periodSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: billings-db
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: services-db
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: services-db
+spec:
+  selector:
+    app: services-db
+  ports:
+    - port: 5432
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: services-db
+spec:
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: services-db
+  template:
+    metadata:
+      labels:
+        app: services-db
+    spec:
+      containers:
+        - name: services-db
+          image: postgres:16
+          envFrom:
+            - secretRef:
+                name: services-db-env
+          readinessProbe:
+            tcpSocket:
+              port: 5432
+            periodSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: services-db
