@@ -1,6 +1,8 @@
 package io.cvvexxx.services.tariff.controller;
 
 import io.cvvexxx.services.advice.GlobalExceptionHandler;
+import io.cvvexxx.services.config.CurrentRolesClient;
+import io.cvvexxx.services.config.RoleLookupUnavailableException;
 import io.cvvexxx.services.config.SecurityBeans;
 import io.cvvexxx.services.tariff.dto.TariffDto;
 import io.cvvexxx.services.tariff.entity.BillingPeriod;
@@ -16,6 +18,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -24,6 +27,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -48,6 +52,24 @@ class TariffControllerTest {
 
     @MockitoBean
     private JwtDecoder jwtDecoder;
+
+    @MockitoBean
+    private CurrentRolesClient rolesClient;
+
+    @Test
+    void revokedAdminCannotReadAllTariffsWithOldToken() throws Exception {
+        Jwt token = Jwt.withTokenValue("old").header("alg", "RS256").subject(UUID.randomUUID().toString())
+                .claim("roles", List.of("USER", "ADMIN")).build();
+        when(jwtDecoder.decode("old")).thenReturn(token);
+        when(rolesClient.getRoles("old")).thenReturn(Set.of("USER"))
+                .thenThrow(new RoleLookupUnavailableException(null));
+
+        mockMvc.perform(get("/api/services/tariffs/all").header("Authorization", "Bearer old"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/services/tariffs/all").header("Authorization", "Bearer old"))
+                .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.status").value(503));
+        verifyNoInteractions(tariffService);
+    }
 
     private static TariffDto sampleDto() {
         return new TariffDto(

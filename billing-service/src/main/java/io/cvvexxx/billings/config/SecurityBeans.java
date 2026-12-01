@@ -3,10 +3,11 @@ package io.cvvexxx.billings.config;
 
 import io.cvvexxx.billings.payment.provider.yookassa.YooKassaWebhookController;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.http.HttpMethod;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -19,12 +20,13 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
+import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.Collectors;
 
 //Все запросы только с JWT от user-service, кроме Swagger
 @Configuration
+@Import(CurrentRolesClient.class)
 public class SecurityBeans {
 
     //Межсервисные эндпоинты
@@ -32,6 +34,7 @@ public class SecurityBeans {
     @Bean
     public SecurityFilterChain internalSecurityFilterChain(
             HttpSecurity httpSecurity,
+            JwtAuthenticationConverter jwtAuthenticationConverter,
             AuthenticationEntryPoint authenticationEntryPoint,
             AccessDeniedHandler accessDeniedHandler
     ) {
@@ -45,7 +48,7 @@ public class SecurityBeans {
                 .oauth2ResourceServer(
                         oauth2 -> oauth2
                                 .jwt(jwtConfigurer ->
-                                        jwtConfigurer.jwtAuthenticationConverter(jwtAuthenticationConverter()))
+                                        jwtConfigurer.jwtAuthenticationConverter(jwtAuthenticationConverter))
                                 .authenticationEntryPoint(authenticationEntryPoint)
                                 .accessDeniedHandler(accessDeniedHandler)
                 )
@@ -60,6 +63,7 @@ public class SecurityBeans {
     @Bean
     public SecurityFilterChain userSecurityFilterChain(
             HttpSecurity httpSecurity,
+            JwtAuthenticationConverter jwtAuthenticationConverter,
             AuthenticationEntryPoint authenticationEntryPoint,
             AccessDeniedHandler accessDeniedHandler
     ) {
@@ -76,7 +80,7 @@ public class SecurityBeans {
                         oauth2 -> oauth2
                                 .jwt(jwtConfigurer ->
                                         jwtConfigurer
-                                                .jwtAuthenticationConverter(jwtAuthenticationConverter())
+                                                .jwtAuthenticationConverter(jwtAuthenticationConverter)
                                 )
                                 .authenticationEntryPoint(authenticationEntryPoint)
                                 .accessDeniedHandler(accessDeniedHandler))
@@ -88,17 +92,24 @@ public class SecurityBeans {
 
     //Роли из claim "roles" превращаем в ROLE_USER/ROLE_ADMIN, чтобы работал hasRole(...)
     @Bean
-    public JwtAuthenticationConverter jwtAuthenticationConverter() {
+    public JwtAuthenticationConverter jwtAuthenticationConverter(CurrentRolesClient client) {
         var converter = new JwtAuthenticationConverter();
 
         converter.setJwtGrantedAuthoritiesConverter(jwt -> {
-            List<String> roles = Optional.ofNullable(jwt.getClaimAsStringList("roles"))
-                    .orElseGet(List::of);
-
-            return roles.stream()
+            List<String> claims = jwt.getClaimAsStringList("roles");
+            if (claims == null) {
+                return List.of();
+            }
+            List<String> roles = claims.stream()
                     .filter(role -> role != null && !role.isBlank())
-                    .map(role -> role.startsWith("ROLE_") ? role : "ROLE_" + role)
+                    .map(role -> role.startsWith("ROLE_") ? role.substring(5) : role)
                     .distinct()
+                    .toList();
+            Collection<String> current = roles.contains("ADMIN") || roles.contains("ROOT")
+                    ? client.getRoles(jwt.getTokenValue()) : roles;
+            return roles.stream()
+                    .filter(current::contains)
+                    .map(role -> "ROLE_" + role)
                     .map(SimpleGrantedAuthority::new)
                     .collect(Collectors.toList());
         });
@@ -112,7 +123,9 @@ public class SecurityBeans {
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver handlerExceptionResolver) {
         AuthenticationEntryPoint bearer = new BearerTokenAuthenticationEntryPoint();
         return (request, response, e) -> {
-            bearer.commence(request, response, e);
+            if (!(e instanceof RoleLookupUnavailableException)) {
+                bearer.commence(request, response, e);
+            }
             handlerExceptionResolver.resolveException(request, response, null, e);
         };
     }

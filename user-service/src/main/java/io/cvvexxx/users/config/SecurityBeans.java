@@ -1,8 +1,11 @@
 package io.cvvexxx.users.config;
 
+import io.cvvexxx.users.user.entity.Role;
+import io.cvvexxx.users.user.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -16,8 +19,10 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
+import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Configuration //Класс-конфиг: при старте Spring вызовет все @Bean-методы внутри и сохранит их результаты
@@ -28,9 +33,12 @@ public class SecurityBeans {
     //@Bean - Spring вызывает метод один раз при старте и подставляет результат туда, где этот тип нужен
     //(как функция для Depends() в FastAPI, только объект один на все приложение). Параметры метода подставляет сам
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http,
-                                                   AuthenticationEntryPoint authenticationEntryPoint,
-                                                   AccessDeniedHandler accessDeniedHandler) {
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            JwtAuthenticationConverter jwtAuthenticationConverter,
+            AuthenticationEntryPoint authenticationEntryPoint,
+            AccessDeniedHandler accessDeniedHandler
+    ) {
         return http
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(
@@ -52,7 +60,7 @@ public class SecurityBeans {
                         oauth2 -> oauth2
                                 .jwt(jwtConfigurer ->
                                         //Конвертер достает роли из токена связывает их с ролями Spring Security
-                                        jwtConfigurer.jwtAuthenticationConverter(jwtAuthenticationConverter())
+                                        jwtConfigurer.jwtAuthenticationConverter(jwtAuthenticationConverter)
                                 )
                                 .authenticationEntryPoint(authenticationEntryPoint)//При 401 вызывает обработчик ошибок, описанный ниже в @Bean
                                 .accessDeniedHandler(accessDeniedHandler))//Аналогично тому, что сверху
@@ -71,7 +79,9 @@ public class SecurityBeans {
         AuthenticationEntryPoint bearer = new BearerTokenAuthenticationEntryPoint();
         //Bearer-обработчик ставит статус и WWW-Authenticate, resolver пишет тело в ProblemDetail
         return (request, response, e) -> {
-            bearer.commence(request, response, e);
+            if (!(e instanceof RoleLookupUnavailableException)) {
+                bearer.commence(request, response, e);
+            }
             handlerExceptionResolver.resolveException(request, response, null, e);
         };
     }
@@ -88,20 +98,25 @@ public class SecurityBeans {
     }
 
     //Конвертер JWT в роли
-    //Вызов jwtAuthenticationConverter() в securityFilterChain вернет этот же бин, а не создаст новый -
-    //Spring перехватывает вызовы @Bean-методов внутри @Configuration
     @Bean
-    public JwtAuthenticationConverter jwtAuthenticationConverter() {
+    public JwtAuthenticationConverter jwtAuthenticationConverter(UserRepository users) {
         var converter = new JwtAuthenticationConverter();
 
         converter.setJwtGrantedAuthoritiesConverter(jwt -> {
-            List<String> roles = Optional.ofNullable(jwt.getClaimAsStringList("roles"))
-                    .orElseGet(List::of);
-
-            return roles.stream()
+            List<String> claims = jwt.getClaimAsStringList("roles");
+            if (claims == null) {
+                return List.of();
+            }
+            List<String> roles = claims.stream()
                     .filter(role -> role != null && !role.isBlank())
-                    .map(role -> role.startsWith("ROLE_") ? role : "ROLE_" + role)
+                    .map(role -> role.startsWith("ROLE_") ? role.substring(5) : role)
                     .distinct()
+                    .toList();
+            Collection<String> current = roles.contains("ADMIN") || roles.contains("ROOT")
+                    ? currentRoles(users, jwt.getSubject()) : roles;
+            return roles.stream()
+                    .filter(current::contains)
+                    .map(role -> "ROLE_" + role)
                     .map(SimpleGrantedAuthority::new)
                     .collect(Collectors.toList());
         });
@@ -109,4 +124,12 @@ public class SecurityBeans {
         return converter;
     }
 
+    private Set<String> currentRoles(UserRepository users, String subject) {
+        try {
+            return users.findRolesByUserId(UUID.fromString(subject)).stream()
+                    .map(Role::name).collect(Collectors.toSet());
+        } catch (DataAccessException e) {
+            throw new RoleLookupUnavailableException(e);
+        }
+    }
 }

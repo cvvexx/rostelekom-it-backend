@@ -194,7 +194,7 @@ class PhoneAuthFlowIT {
     @DisplayName("ROOT находит пользователя, назначает и снимает ADMIN")
     void rootManagesAdmins() throws Exception {
         String bearer = "Bearer " + login("89056349968").get("accessToken").asText();
-        login(PHONE);
+        String refresh = login(PHONE).get("refreshToken").asText();
         var userId = userRepository.findByPhone(PHONE).orElseThrow().getId();
         var rootId = userRepository.findByPhone("+79056349968").orElseThrow().getId();
         String admins = "/api/admin/admins";
@@ -206,10 +206,24 @@ class PhoneAuthFlowIT {
                 .andExpect(status().isNoContent());
         mockMvc.perform(get(admins).header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.page.totalElements").value(2));
+        String response = mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.createObjectNode().put("refreshToken", refresh).toString()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String adminBearer = "Bearer " + objectMapper.readTree(response).get("accessToken").asText();
+        mockMvc.perform(get(admins).header(HttpHeaders.AUTHORIZATION, adminBearer))
+                .andExpect(status().isOk());
         mockMvc.perform(delete(admins + "/{id}", rootId).header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isForbidden());
         mockMvc.perform(delete(admins + "/{id}", userId).header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isNoContent());
+        mockMvc.perform(get(admins).header(HttpHeaders.AUTHORIZATION, adminBearer))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/internal/auth/current-roles").header(HttpHeaders.AUTHORIZATION, adminBearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0]").value("USER"));
+        mockMvc.perform(get("/api/users/me").header(HttpHeaders.AUTHORIZATION, adminBearer))
+                .andExpect(status().isOk());
         assertThat(userRepository.findById(userId).orElseThrow().getRoles()).containsExactly(Role.USER);
     }
 

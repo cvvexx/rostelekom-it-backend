@@ -14,6 +14,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 // Дефолтных методов в классе нет, т.к. JpaRepository сам имеет методы с которыми знает как работать без их описания в самом классе
@@ -25,6 +26,9 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     Optional<User> findByPhone(String phone);
 
     Page<User> findByRolesContainingOrderById(Role role, Pageable pageable);
+
+    @Query("select r from User u join u.roles r where u.id = :id")
+    Set<Role> findRolesByUserId(@Param("id") UUID id);
 
     boolean existsByIdAndRolesContaining(UUID id, Role role);
 
