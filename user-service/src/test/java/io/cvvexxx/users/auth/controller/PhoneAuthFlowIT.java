@@ -27,7 +27,9 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -176,6 +178,54 @@ class PhoneAuthFlowIT {
         assertThat(payload.get("roles").isArray()).isTrue();
         assertThat(payload.get("roles")).singleElement()
                 .extracting(JsonNode::asText).isEqualTo("USER");
+    }
+
+    @Test
+    @DisplayName("После регистрации владельца root-номера JWT содержит права администратора и ROOT")
+    void rootPhoneReceivesAdminAndRootRoles() throws Exception {
+        String accessToken = login("89056349968").get("accessToken").asText();
+
+        assertThat(decodePayload(accessToken).get("roles"))
+                .extracting(JsonNode::asText)
+                .containsExactlyInAnyOrder("USER", "ADMIN", "ROOT");
+    }
+
+    @Test
+    @DisplayName("ROOT находит пользователя, назначает и снимает ADMIN")
+    void rootManagesAdmins() throws Exception {
+        String bearer = "Bearer " + login("89056349968").get("accessToken").asText();
+        String refresh = login(PHONE).get("refreshToken").asText();
+        var userId = userRepository.findByPhone(PHONE).orElseThrow().getId();
+        var rootId = userRepository.findByPhone("+79056349968").orElseThrow().getId();
+        String admins = "/api/admin/admins";
+        String admin = "/api/admin";
+
+        mockMvc.perform(get("/api/admin/users/by-phone").param("phone", "89991234567")
+                        .header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(userId.toString()));
+        mockMvc.perform(put(admin + "/{id}", userId).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get(admins).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.page.totalElements").value(2));
+        String response = mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.createObjectNode().put("refreshToken", refresh).toString()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String adminBearer = "Bearer " + objectMapper.readTree(response).get("accessToken").asText();
+        mockMvc.perform(get(admins).header(HttpHeaders.AUTHORIZATION, adminBearer))
+                .andExpect(status().isOk());
+        mockMvc.perform(delete(admin + "/{id}", rootId).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete(admin + "/{id}", userId).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get(admins).header(HttpHeaders.AUTHORIZATION, adminBearer))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/internal/auth/current-roles").header(HttpHeaders.AUTHORIZATION, adminBearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0]").value("USER"));
+        mockMvc.perform(get("/api/users/me").header(HttpHeaders.AUTHORIZATION, adminBearer))
+                .andExpect(status().isOk());
+        assertThat(userRepository.findById(userId).orElseThrow().getRoles()).containsExactly(Role.USER);
     }
 
     @Test

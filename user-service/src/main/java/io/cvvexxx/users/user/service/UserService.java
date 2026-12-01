@@ -13,6 +13,4 @@ public interface UserService {
     User createByPhone(String phone, String lastName, String firstName, String middleName);
 
     UserProfileDto getProfile(UUID userId);
-
-    void grantAdminRole(UUID userId);
 }
