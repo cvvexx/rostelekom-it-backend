@@ -9,6 +9,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
@@ -30,6 +32,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -190,13 +193,14 @@ class SecurityErrorFormatIT {
         return new ObjectMapper().readTree(tokens).get("accessToken").asText();
     }
 
-    @Autowired
-    private org.springframework.context.ApplicationContext context;
-
     @Test
-    @DisplayName("Самоназначение админом (/api/users/admin) есть только в профиле dev")
-    void devAdminController_absentOutsideDevProfile() {
-        org.assertj.core.api.Assertions.assertThat(
-                context.getBeansOfType(io.cvvexxx.users.user.controller.DevAdminController.class)).isEmpty();
+    @DisplayName("Пользователю запрещён доступ к списку администраторов")
+    void adminListRequiresAdmin() throws Exception {
+        mockMvc.perform(get("/api/admin/admins").with(
+                        jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/admin/admins").with(
+                        jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
+                .andExpect(status().isForbidden());
     }
 }

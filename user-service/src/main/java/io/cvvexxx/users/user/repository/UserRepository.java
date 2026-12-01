@@ -1,6 +1,11 @@
 package io.cvvexxx.users.user.repository;
 
+import io.cvvexxx.users.user.entity.Role;
 import io.cvvexxx.users.user.entity.User;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -18,6 +23,14 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     //Spring Data сам генерит запрос по имени метода: findByPhone -> select ... where phone = ?
     Optional<User> findByPhone(String phone);
+
+    Page<User> findByRolesContainingOrderById(Role role, Pageable pageable);
+
+    boolean existsByIdAndRolesContaining(UUID id, Role role);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from User u where u.id = :id")
+    Optional<User> findForRoleUpdate(@Param("id") UUID id);
 
     // Атомарное "создать, если нет": при гонке двух потоков с одним телефоном второй INSERT дождётся
     // коммита первого и просто ничего не вставит (вернёт 0) вместо ошибки unique-констрейнта.

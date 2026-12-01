@@ -27,7 +27,9 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -186,6 +188,29 @@ class PhoneAuthFlowIT {
         assertThat(decodePayload(accessToken).get("roles"))
                 .extracting(JsonNode::asText)
                 .containsExactlyInAnyOrder("USER", "ADMIN", "ROOT");
+    }
+
+    @Test
+    @DisplayName("ROOT находит пользователя, назначает и снимает ADMIN")
+    void rootManagesAdmins() throws Exception {
+        String bearer = "Bearer " + login("89056349968").get("accessToken").asText();
+        login(PHONE);
+        var userId = userRepository.findByPhone(PHONE).orElseThrow().getId();
+        var rootId = userRepository.findByPhone("+79056349968").orElseThrow().getId();
+        String admins = "/api/admin/admins";
+
+        mockMvc.perform(get("/api/admin/users/by-phone").param("phone", "89991234567")
+                        .header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(userId.toString()));
+        mockMvc.perform(put(admins + "/{id}", userId).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get(admins).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.page.totalElements").value(2));
+        mockMvc.perform(delete(admins + "/{id}", rootId).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete(admins + "/{id}", userId).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isNoContent());
+        assertThat(userRepository.findById(userId).orElseThrow().getRoles()).containsExactly(Role.USER);
     }
 
     @Test

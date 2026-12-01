@@ -60,17 +60,6 @@ public class DefaultUserService implements UserService {
         return toDto(requireUser(userId));//мапим в дто полученного из бд юзера
     }
 
-    @Override
-    @Transactional
-    public void grantAdminRole(UUID userId) {
-        User user = requireUser(userId);
-
-        if (user.getRoles().add(Role.ADMIN)) {
-            log.warn("Пользователь с id {} получил роль ADMIN", userId);
-        }
-    }
-
-
     private static String trimToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
