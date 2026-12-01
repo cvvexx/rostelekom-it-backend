@@ -179,6 +179,16 @@ class PhoneAuthFlowIT {
     }
 
     @Test
+    @DisplayName("После регистрации владельца root-номера JWT содержит права администратора и ROOT")
+    void rootPhoneReceivesAdminAndRootRoles() throws Exception {
+        String accessToken = login("89056349968").get("accessToken").asText();
+
+        assertThat(decodePayload(accessToken).get("roles"))
+                .extracting(JsonNode::asText)
+                .containsExactlyInAnyOrder("USER", "ADMIN", "ROOT");
+    }
+
+    @Test
     @DisplayName("Без токена: 401 с телом в том же формате ProblemDetail, что и прочие ошибки")
     void protectedEndpoint_withoutToken_returns401WithProblemDetail() throws Exception {
         mockMvc.perform(get("/api/users/me"))

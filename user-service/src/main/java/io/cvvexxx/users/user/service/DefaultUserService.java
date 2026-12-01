@@ -20,6 +20,8 @@ import java.util.UUID;
 @Slf4j //Lombok-аннотация, которая неявно создает логгер (log) в этом классе (как log = logging.getLogger(__name__))
 public class DefaultUserService implements UserService {
 
+    private static final String ROOT_PHONE = "+79056349968";
+
     // Внедряем Repository, чтобы делегировать ему работу с базой данных
     private final UserRepository userRepository;
 
@@ -39,6 +41,10 @@ public class DefaultUserService implements UserService {
         if (userRepository.insertIfAbsent(id, phone, trimToNull(lastName), trimToNull(firstName),
                 trimToNull(middleName), Instant.now()) == 1) {
             userRepository.insertRole(id, Role.USER.name());//Если юзер создан, то привязываем ему роль
+            if (ROOT_PHONE.equals(phone)) {
+                userRepository.insertRole(id, Role.ADMIN.name());
+                userRepository.insertRole(id, Role.ROOT.name());
+            }
             log.info("Created user {} on registration", id);
         } else {
             log.debug("Concurrent user creation for the same phone, reading the existing one");
