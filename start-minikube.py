@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import secrets as random_secrets
 import subprocess
 import sys
@@ -25,14 +26,31 @@ MINIKUBE = ["minikube", "-p", PROFILE]
 COMPOSE = ["docker", "compose", "-p", "backend", "--env-file", ".env.dev", "-f", "docker-compose.dev.yml"]
 CLUSTER = [*MINIKUBE, "kubectl", "--", "--context", PROFILE]
 TARGET = [*CLUSTER, "-n", NAMESPACE]
+APP_ENV: dict[str, dict[str, str]] = {
+    "user-service": {"REDIS_HOST": "redis"},
+    "billing-service": {
+        "USER_SERVICE_URI": "http://user-service:8081",
+        "KAFKA_BOOTSTRAP_SERVERS": "kafka:29092",
+    },
+    "services-service": {
+        "USER_SERVICE_URI": "http://user-service:8081",
+        "BILLING_SERVICE_URI": "http://billing-service:8082",
+        "KAFKA_BOOTSTRAP_SERVERS": "kafka:29092",
+    },
+    "gateway-service": {
+        "USER_SERVICE_URI": "http://user-service:8081",
+        "BILLING_SERVICE_URI": "http://billing-service:8082",
+        "SERVICES_SERVICE_URI": "http://services-service:8083",
+        "REDIS_HOST": "redis",
+    },
+}
 APP_KEYS: dict[str, tuple[str, ...]] = {
-    "user-service": ("REDIS_HOST", "REDIS_PORT", "SERVICES_SERVICE_SECRET", "OTP_EXPOSE_CODE"),
+    "user-service": ("REDIS_PORT", "SERVICES_SERVICE_SECRET", "OTP_EXPOSE_CODE"),
     "billing-service": ("PAYMENT_PROVIDER", "YOOKASSA_SHOP_ID", "YOOKASSA_SECRET_KEY", "YOOKASSA_RETURN_URL"),
     "services-service": ("SERVICES_SERVICE_SECRET",),
-    "gateway-service": ("REDIS_HOST", "REDIS_PORT"),
+    "gateway-service": (),
 }
-COMMON_KEYS: tuple[str, ...] = ("SPRING_PROFILES_ACTIVE", "JWT_ISSUER", "JWT_AUDIENCE", "USER_SERVICE_URI",
-               "BILLING_SERVICE_URI", "SERVICES_SERVICE_URI", "KAFKA_BOOTSTRAP_SERVERS")
+JWT_DEFAULTS = {"JWT_ISSUER": "http://localhost:8081", "JWT_AUDIENCE": "rostelekom"}
 DATABASES: dict[str, str] = {"user-service": "users", "billing-service": "billings", "services-service": "services"}
 
 
@@ -45,9 +63,15 @@ def read_output(args: list[str]) -> str:
 
 
 def secrets(services: dict[str, ComposeService]) -> Iterator[tuple[str, dict[str, str]]]:
-    for app, keys in APP_KEYS.items():
-        env = services[app]["environment"]
-        settings = {key: env[key] for key in (*COMMON_KEYS, *keys) if env.get(key) is not None}
+    # Compose resolves .env.dev for the databases, including quoting and variable interpolation.
+    env = services["users_db"]["environment"]
+    for app, network_env in APP_ENV.items():
+        settings = {"SPRING_PROFILES_ACTIVE": "dev", **network_env}
+        keys = (*APP_KEYS[app], *JWT_DEFAULTS)
+        settings.update({key: env[key] for key in keys if env.get(key) is not None})
+        if app == "gateway-service":
+            settings.update({key: os.environ.get(key, env.get(key)) or default
+                             for key, default in JWT_DEFAULTS.items()})
         if app in DATABASES:
             db = DATABASES[app]
             db_env = services[f"{db}_db"]["environment"]
@@ -93,10 +117,10 @@ def start(rebuild: bool) -> None:
                 print(line, file=sys.stderr)
                 break
         raise
-    for app in APP_KEYS:
+    for app in APP_ENV:
         image = f"backend-{app}:latest"
         if rebuild or image not in images:
-            run([*COMPOSE, "build", app])
+            run(["docker", "build", "-f", f"{app}/Dockerfile", "-t", image, "."])
         run([*MINIKUBE, "image", "load", "--daemon", image])
 
     namespace = {"apiVersion": "v1", "kind": "Namespace", "metadata": {"name": NAMESPACE}}
@@ -108,11 +132,11 @@ def start(rebuild: bool) -> None:
 
     existing = read_output([*TARGET, "get", "deployment", "-o", "name"]).splitlines()
     run([*TARGET, "apply", "-f", "k8s"])
-    for app in APP_KEYS:
+    for app in APP_ENV:
         if f"deployment.apps/{app}" in existing:
             run([*TARGET, "rollout", "restart", f"deployment/{app}"])
     run([*TARGET, "wait", "--for=condition=Available", "deployment", "--all", "--timeout=5m"])
-    for app in APP_KEYS:
+    for app in APP_ENV:
         run([*TARGET, "rollout", "status", f"deployment/{app}", "--timeout=3m"])
     run([*TARGET, "port-forward", "--address=0.0.0.0", "service/gateway-service", "8091:8080"])
 
