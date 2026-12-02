@@ -5,7 +5,6 @@ import io.cvvexxx.users.otp.store.OtpStore;
 import io.cvvexxx.users.otp.store.RedisOtpStore;
 import io.cvvexxx.users.sms.LoggingSmsSender;
 import io.cvvexxx.users.sms.SmsSender;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -31,9 +30,9 @@ public class OtpBeans {
         return new InMemoryOtpStore();
     }
 
-    //Создает LoggingSmsSender если в контексте нет иной реализации интерфейса SmsSender
+    // Локальная заглушка для разработки и тестов
     @Bean
-    @ConditionalOnMissingBean(SmsSender.class)
+    @ConditionalOnProperty(name = "app.sms.provider", havingValue = "stub", matchIfMissing = true)
     public SmsSender loggingSmsSender() {
         return new LoggingSmsSender();
     }

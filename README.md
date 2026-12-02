@@ -47,8 +47,11 @@ docker compose -f docker-compose.dev.yml --env-file .env.dev up -d
 
 Swagger открывается напрямую на сервисе, а не через gateway. Спека в JSON лежит по `/v3/api-docs` на тех же портах, из неё можно сгенерировать клиент для фронта.
 
+Для реальной отправки в dev задайте в `.env.dev` значения `SMS_PROVIDER=smspilot`, `SMSPILOT_API_KEY` и `OTP_EXPOSE_CODE=false`. В prod SMSPilot включён по умолчанию. Для зарегистрированного имени отправителя задайте `SMSPILOT_SENDER`.
+
 Как потыкать ручки:
-1. `POST /api/auth/otp/request` с номером телефона — в dev-режиме код придёт прямо в ответе
+
+1. `POST /api/auth/otp/request` с номером телефона — по умолчанию в dev код придёт прямо в ответе
 2. `POST /api/auth/otp/verify` с номером и кодом — получишь `accessToken`
 3. Жмёшь **Authorize** сверху, вставляешь токен — теперь работают `/api/users/me` и остальные закрытые ручки
 4. Тот же токен подходит и для Swagger billing-service и services-service
@@ -180,7 +183,7 @@ rostelekom/
         │   ├── otp/           # генерация и проверка SMS-кодов (хранятся в Redis)
         │   ├── token/         # выпуск и обновление JWT-токенов
         │   ├── user/          # профиль юзера: /api/users/me
-        │   ├── sms/           # отправка SMS (пока просто пишет в лог)
+        │   ├── sms/           # отправка SMS через SMSPilot или локальную заглушку
         │   ├── phone/         # нормализация номеров телефона
         │   ├── config/        # общие настройки: безопасность, Swagger
         │   └── advice/        # единая обработка ошибок

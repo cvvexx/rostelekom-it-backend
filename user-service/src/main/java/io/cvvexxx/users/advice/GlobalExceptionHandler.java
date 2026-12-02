@@ -1,5 +1,6 @@
 package io.cvvexxx.users.advice;
 
+import io.cvvexxx.users.sms.SmsDeliveryException;
 import io.cvvexxx.users.otp.exception.InvalidOtpException;
 import io.cvvexxx.users.otp.exception.OtpRequestNotAllowedException;
 import io.cvvexxx.users.phone.InvalidPhoneNumberException;
@@ -92,12 +93,17 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, message(e));
     }
 
-    //HTTP 401(токен не валиден, истек или его вообще нет)
     @ExceptionHandler(RoleLookupUnavailableException.class)
     public ProblemDetail handleRoleLookupUnavailable(RoleLookupUnavailableException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
     }
 
+    @ExceptionHandler(SmsDeliveryException.class)
+    public ProblemDetail handleSmsDelivery(SmsDeliveryException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
+    }
+
+    //HTTP 401(токен не валиден, истек или его вообще нет)
     @ExceptionHandler(AuthenticationException.class)
     public ProblemDetail handleAuthentication(AuthenticationException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED,
