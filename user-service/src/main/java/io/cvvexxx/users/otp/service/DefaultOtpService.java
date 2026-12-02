@@ -55,7 +55,6 @@ public class DefaultOtpService implements OtpService {
         String code = generateCode(); //Генерируем смс код для входа
         otpStore.save(normalizedPhone, code, properties.ttl());//Сохраняем код в редис
 
-        //Задел под будущую реализацию SMS кодов, сейчас используется просто логирование(LoggingSmsSender)
         smsSender.send(normalizedPhone, SMS_TEMPLATE.formatted(code));
 
         log.info("OTP issued for phone {}", PhoneNumbersUtils.mask(normalizedPhone));
