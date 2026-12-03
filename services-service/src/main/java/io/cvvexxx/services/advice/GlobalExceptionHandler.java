@@ -1,10 +1,6 @@
 package io.cvvexxx.services.advice;
 
-import io.cvvexxx.services.subscription.exception.ChargeDeclinedException;
-import io.cvvexxx.services.subscription.exception.SubscriptionAlreadyCanceledException;
-import io.cvvexxx.services.subscription.exception.SubscriptionAlreadyExistsException;
-import io.cvvexxx.services.subscription.exception.SubscriptionNotFoundException;
-import io.cvvexxx.services.subscription.exception.TariffInactiveException;
+import io.cvvexxx.services.subscription.exception.*;
 import io.cvvexxx.services.tariff.exception.TariffAlreadyExistsException;
 import io.cvvexxx.services.tariff.exception.TariffNotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -42,6 +38,7 @@ public class GlobalExceptionHandler {
             TariffInactiveException.class,
             SubscriptionAlreadyExistsException.class,
             SubscriptionAlreadyCanceledException.class,
+            SubscriptionSwitchNotAllowedException.class,
             ChargeDeclinedException.class
     })
     public ResponseEntity<ProblemDetail> handleConflict(LocalizedException e, Locale locale) {

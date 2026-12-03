@@ -273,8 +273,8 @@ class SubscriptionChargingJobIT {
 
     private UUID insert(String status, Instant nextChargeAt, boolean cancelAtPeriodEnd) {
         return jdbc.queryForObject("""
-                insert into subscriptions (id, user_id, tariff_id, status, price, current_period_start, next_charge_at, cancel_at_period_end)
-                values (gen_random_uuid(), ?, ?, ?, 499.00, ?, ?, ?)
+                insert into subscriptions (id, user_id, tariff_id, category, status, price, current_period_start, next_charge_at, cancel_at_period_end)
+                values (gen_random_uuid(), ?, ?,'INTERNET', ?, 499.00, ?, ?, ?)
                 returning id
                 """, UUID.class, UUID.randomUUID(), tariffId, status,
                 Timestamp.from(nextChargeAt.minus(Duration.ofDays(30))), Timestamp.from(nextChargeAt), cancelAtPeriodEnd);

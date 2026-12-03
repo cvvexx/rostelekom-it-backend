@@ -1,6 +1,7 @@
 package io.cvvexxx.services.subscription.entity;
 
 import io.cvvexxx.services.tariff.entity.Tariff;
+import io.cvvexxx.services.tariff.entity.TariffCategory;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -29,6 +30,10 @@ public class Subscription {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "tariff_id", nullable = false, updatable = false)
     private Tariff tariff;
+
+    @Column(nullable = false, length = 32, updatable = false)
+    @Enumerated(EnumType.STRING)
+    private TariffCategory category;
 
     @Column(nullable = false, length = 32)
     @Enumerated(EnumType.STRING)

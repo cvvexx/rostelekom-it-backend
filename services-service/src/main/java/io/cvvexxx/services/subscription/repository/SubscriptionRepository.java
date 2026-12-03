@@ -47,21 +47,42 @@ public interface SubscriptionRepository extends JpaRepository<Subscription, UUID
 
     @Modifying
     @Query(value = """
-            insert into subscriptions (id, user_id, tariff_id, status, price, currency,
+            insert into subscriptions (id, user_id, tariff_id, category, status, price, currency,
                                        current_period_start, next_charge_at, charge_locked_until)
-            values (:id, :userId, :tariffId, 'ACTIVE', :price, :currency,
+            values (:id, :userId, :tariffId, :category, 'ACTIVE', :price, :currency,
                     :periodStart, :nextChargeAt, :lockedUntil)
-            on conflict (user_id, tariff_id) where status in ('ACTIVE', 'SUSPENDED') do nothing
+            on conflict (user_id, category) where status in ('ACTIVE', 'SUSPENDED') do nothing
             """, nativeQuery = true)
     int insertActiveIfAbsent(
             @Param("id") UUID id,
             @Param("userId") UUID userId,
             @Param("tariffId") UUID tariffId,
+            @Param("category") String category,
             @Param("price") BigDecimal price,
             @Param("currency") String currency,
             @Param("periodStart") Instant periodStart,
             @Param("nextChargeAt") Instant nextChargeAt,
             @Param("lockedUntil") Instant lockedUntil
+    );
+
+    @Modifying
+    @Query(value = """
+            insert into subscriptions (id, user_id, tariff_id, category, status, price, currency,
+                                       current_period_start, next_charge_at, last_charge_transaction_id)
+            values (:id, :userId, :tariffId, :category, 'ACTIVE', :price, :currency,
+                    :periodStart, :nextChargeAt, :transactionId)
+            on conflict (user_id, category) where status in ('ACTIVE', 'SUSPENDED') do nothing
+            """, nativeQuery = true)
+    int insertActiveWithTransaction(
+            @Param("id") UUID id,
+            @Param("userId") UUID userId,
+            @Param("tariffId") UUID tariffId,
+            @Param("category") String category,
+            @Param("price") BigDecimal price,
+            @Param("currency") String currency,
+            @Param("periodStart") Instant periodStart,
+            @Param("nextChargeAt") Instant nextChargeAt,
+            @Param("transactionId") UUID transactionId
     );
 
     //Забирает пачку подписок к списанию и ставит lease одним запросом. Строки блокируются только на время запроса:

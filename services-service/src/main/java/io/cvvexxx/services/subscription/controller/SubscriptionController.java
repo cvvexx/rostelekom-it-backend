@@ -3,6 +3,7 @@ package io.cvvexxx.services.subscription.controller;
 import io.cvvexxx.services.advice.InvalidSortException;
 import io.cvvexxx.services.subscription.dto.CreateSubscriptionDto;
 import io.cvvexxx.services.subscription.dto.SubscriptionDto;
+import io.cvvexxx.services.subscription.dto.SwitchTariffDto;
 import io.cvvexxx.services.subscription.service.SubscriptionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -66,6 +67,20 @@ public class SubscriptionController {
     ) {
         return ResponseEntity.ok(
                 subscriptionService.cancelSubscription(currentUserId(jwt), id, immediate, isAdmin(authentication))
+        );
+    }
+
+    @PostMapping("/{id}/switch")
+    public ResponseEntity<SubscriptionDto> switchTariff(
+            @AuthenticationPrincipal Jwt jwt,
+            Authentication authentication,
+            @PathVariable("id") UUID id,
+            @RequestBody @Valid SwitchTariffDto switchTariffDto
+            ){
+        return ResponseEntity.ok(
+                subscriptionService.switchTariff(
+                        currentUserId(jwt), id, switchTariffDto.tariffId(), isAdmin(authentication)
+                )
         );
     }
 

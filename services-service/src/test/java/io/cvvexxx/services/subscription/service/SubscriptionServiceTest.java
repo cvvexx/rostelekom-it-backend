@@ -89,7 +89,7 @@ class SubscriptionServiceTest {
     @DisplayName("Успешная подписка: деньги списаны, транзакция сохранена, lease снят")
     void subscribe_success() {
         when(tariffRepository.findById(tariffId)).thenReturn(Optional.of(activeTariff));
-        when(subscriptionRepository.insertActiveIfAbsent(any(), eq(userId), eq(tariffId), any(), any(), any(), any(), any()))
+        when(subscriptionRepository.insertActiveIfAbsent(any(), eq(userId), eq(tariffId),any(), any(), any(), any(), any(), any()))
                 .thenReturn(1);
 
         UUID txId = UUID.randomUUID();
@@ -128,7 +128,7 @@ class SubscriptionServiceTest {
     @DisplayName("Ошибка: повторное подключение активного тарифа бросает SubscriptionAlreadyExistsException")
     void subscribe_alreadyExists() {
         when(tariffRepository.findById(tariffId)).thenReturn(Optional.of(activeTariff));
-        when(subscriptionRepository.insertActiveIfAbsent(any(), any(), any(), any(), any(), any(), any(), any()))
+        when(subscriptionRepository.insertActiveIfAbsent(any(), any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(0);
 
         assertThatThrownBy(() -> subscriptionService.subscribe(userId, tariffId))
@@ -141,7 +141,7 @@ class SubscriptionServiceTest {
     @DisplayName("Отказ биллинга: черновик подписки удаляется и бросается ChargeDeclinedException")
     void subscribe_billingDeclined_deletesDraft() {
         when(tariffRepository.findById(tariffId)).thenReturn(Optional.of(activeTariff));
-        when(subscriptionRepository.insertActiveIfAbsent(any(), any(), any(), any(), any(), any(), any(), any()))
+        when(subscriptionRepository.insertActiveIfAbsent(any(), any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(1);
         when(billingClient.createCharge(any())).thenReturn(new ChargeOutcome.Declined("charge.insufficient-funds"));
 
@@ -201,7 +201,7 @@ class SubscriptionServiceTest {
     @DisplayName("Биллинг недоступен: подписка переводится в SUSPENDED без lease, исключение пробрасывается")
     void subscribe_billingError_suspendsSubscription() {
         when(tariffRepository.findById(tariffId)).thenReturn(Optional.of(activeTariff));
-        when(subscriptionRepository.insertActiveIfAbsent(any(), any(), any(), any(), any(), any(), any(), any()))
+        when(subscriptionRepository.insertActiveIfAbsent(any(), any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(1);
         when(billingClient.createCharge(any())).thenThrow(new IllegalStateException("billing down"));
         Subscription draft = Subscription.builder()
@@ -225,7 +225,7 @@ class SubscriptionServiceTest {
     @DisplayName("Счёт в биллинге закрыт: черновик удаляется, бросается ChargeDeclinedException(charge.account-closed)")
     void subscribe_accountClosed_deletesDraft() {
         when(tariffRepository.findById(tariffId)).thenReturn(Optional.of(activeTariff));
-        when(subscriptionRepository.insertActiveIfAbsent(any(), any(), any(), any(), any(), any(), any(), any()))
+        when(subscriptionRepository.insertActiveIfAbsent(any(), any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(1);
         when(billingClient.createCharge(any())).thenReturn(new ChargeOutcome.AccountClosed());
 
@@ -241,7 +241,7 @@ class SubscriptionServiceTest {
     void subscribe_sendsCorrectChargeRequest() {
         when(tariffRepository.findById(tariffId)).thenReturn(Optional.of(activeTariff));
         ArgumentCaptor<UUID> subIdCaptor = ArgumentCaptor.forClass(UUID.class);
-        when(subscriptionRepository.insertActiveIfAbsent(subIdCaptor.capture(), any(), any(), any(), any(), any(), any(), any()))
+        when(subscriptionRepository.insertActiveIfAbsent(subIdCaptor.capture(),any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn(1);
         when(billingClient.createCharge(any())).thenReturn(new ChargeOutcome.Declined("charge.insufficient-funds"));
 
