@@ -8,6 +8,6 @@ public record ToppedUpEvent (
         UUID userId,
         UUID accountId,
         BigDecimal amount,
-        Instant occuradAt
+        Instant occurredAt
 ){
 }
